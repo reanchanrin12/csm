@@ -53,18 +53,32 @@ const roleAccessRules: { prefix: string; allowedRoles: string[] }[] = [
   { prefix: "/employees", allowedRoles: ["SUPER_ADMIN", "ADMIN", "ACCOUNTANT"] },
   { prefix: "/finance", allowedRoles: ["SUPER_ADMIN", "ADMIN", "ACCOUNTANT"] },
   { prefix: "/logistics", allowedRoles: ["SUPER_ADMIN", "ADMIN", "STOCK_CONTROLLER", "ACCOUNTANT"] },
+  { prefix: "/shipping", allowedRoles: ["SUPER_ADMIN", "ADMIN", "STOCK_CONTROLLER", "ACCOUNTANT"] },
+  { prefix: "/tracking-shipping", allowedRoles: ["SUPER_ADMIN", "ADMIN", "STOCK_CONTROLLER", "ACCOUNTANT"] },
   { prefix: "/transfers", allowedRoles: ["SUPER_ADMIN", "ADMIN", "STOCK_CONTROLLER", "SALE"] },
+  { prefix: "/reports/sales", allowedRoles: ["SUPER_ADMIN", "ADMIN", "SALE", "ACCOUNTANT"] },
+  { prefix: "/reports/expenses", allowedRoles: ["SUPER_ADMIN", "ADMIN", "ACCOUNTANT"] },
+  { prefix: "/reports/inventory", allowedRoles: ["SUPER_ADMIN", "ADMIN", "STOCK_CONTROLLER", "ACCOUNTANT"] },
+  { prefix: "/reports/logistics", allowedRoles: ["SUPER_ADMIN", "ADMIN", "STOCK_CONTROLLER", "ACCOUNTANT"] },
+  { prefix: "/reports/loans", allowedRoles: ["SUPER_ADMIN", "ADMIN", "ACCOUNTANT"] },
+  { prefix: "/reports/history-payment", allowedRoles: ["SUPER_ADMIN", "ADMIN", "ACCOUNTANT"] },
+  { prefix: "/reports/bank-payment", allowedRoles: ["SUPER_ADMIN", "ADMIN", "ACCOUNTANT"] },
+  { prefix: "/reports/other-expenses", allowedRoles: ["SUPER_ADMIN", "ADMIN", "ACCOUNTANT"] },
+  { prefix: "/reports/repairs", allowedRoles: ["SUPER_ADMIN", "ADMIN", "ACCOUNTANT", "TECHNICIAN", "STOCK_CONTROLLER"] },
+  { prefix: "/repairinfo", allowedRoles: ["SUPER_ADMIN", "ADMIN", "ACCOUNTANT", "TECHNICIAN", "STOCK_CONTROLLER"] },
+  { prefix: "/repairs", allowedRoles: ["SUPER_ADMIN", "ADMIN", "ACCOUNTANT", "TECHNICIAN", "STOCK_CONTROLLER"] },
 ];
 
 export function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
-  // 1. Skip static assets, Next.js system routes, and API endpoints
+  // 1. Skip static assets, Next.js system routes, and public files
   if (
     pathname.startsWith("/_next") ||
     pathname.startsWith("/api") ||
     pathname.startsWith("/favicon.ico") ||
-    pathname.includes(".")
+    pathname.startsWith("/images") ||
+    /\.(?:ico|png|jpg|jpeg|svg|gif|webp|woff|woff2|ttf|eot|css|js|map)$/i.test(pathname)
   ) {
     return NextResponse.next();
   }

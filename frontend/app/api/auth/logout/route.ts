@@ -2,9 +2,10 @@ import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
 
 export async function POST() {
-  // Clear the cookie on Next.js server side
+  // Clear the cookies on Next.js server side
   const cookieStore = await cookies();
   cookieStore.delete("csm_token");
+  cookieStore.delete("csm_refresh_token");
 
   // Also notify backend to clear its session if applicable
   try {
@@ -22,9 +23,16 @@ export async function POST() {
     message: "Logged out successfully",
   });
 
-  // Explicitly clear Set-Cookie headers in the HTTP response
+  // Explicitly clear Set-Cookie headers in the HTTP response for both tokens
   response.cookies.delete("csm_token");
   response.cookies.set("csm_token", "", {
+    path: "/",
+    expires: new Date(0),
+    maxAge: 0,
+    sameSite: "lax",
+  });
+  response.cookies.delete("csm_refresh_token");
+  response.cookies.set("csm_refresh_token", "", {
     path: "/",
     expires: new Date(0),
     maxAge: 0,

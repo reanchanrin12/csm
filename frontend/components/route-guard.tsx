@@ -1,36 +1,45 @@
 "use client";
 
-import React from "react";
-import { usePathname } from "next/navigation";
+import React, { useEffect } from "react";
+import { usePathname, useRouter } from "next/navigation";
 import { useAuth } from "@/lib/auth-context";
 import { AccessDenied } from "@/components/access-denied";
-import { isRouteAllowed, ROUTE_ROLE_RULES } from "@/lib/rbac";
+import { isRouteAllowed } from "@/lib/rbac";
+import { Loader2 } from "lucide-react";
 
 export function RouteGuard({ children }: { children: React.ReactNode }) {
   const { user, loading } = useAuth();
   const pathname = usePathname();
+  const router = useRouter();
 
-  // Match route against RBAC rules
-  const matchedRule = ROUTE_ROLE_RULES.find((rule) => pathname.startsWith(rule.prefix));
+  useEffect(() => {
+    // If finished loading and NO authenticated user, redirect immediately to /login
+    if (!loading && !user) {
+      const redirectUrl =
+        pathname && pathname !== "/"
+          ? `/login?redirect=${encodeURIComponent(pathname)}`
+          : "/login";
+      router.replace(redirectUrl);
+    }
+  }, [loading, user, pathname, router]);
 
-  // 1. Open routes (Dashboard, Vehicles, Sales, Reports) render immediately
-  if (!matchedRule) {
-    return <>{children}</>;
-  }
-
-  // 2. Loading state for restricted routes
+  // 1. While auth state is verifying, NEVER expose or flash page content
   if (loading) {
     return (
-      <div className="space-y-4 animate-pulse p-4">
-        <div className="h-7 w-48 bg-slate-200 rounded-md" />
-        <div className="h-4 w-72 bg-slate-100 rounded-md" />
-        <div className="h-64 bg-slate-50 border border-slate-200/80 rounded-xl" />
+      <div className="min-h-[60vh] flex flex-col items-center justify-center space-y-3">
+        <Loader2 className="h-8 w-8 animate-spin text-[#1c3d73]" />
+        <span className="text-xs text-slate-500 font-medium">Verifying authorization...</span>
       </div>
     );
   }
 
-  // 3. Check role authorization using centralized RBAC
-  if (user && !isRouteAllowed(pathname, user.role)) {
+  // 2. Unauthenticated: prevent rendering anything while redirecting
+  if (!user) {
+    return null;
+  }
+
+  // 3. Authenticated: check role-based permissions
+  if (!isRouteAllowed(pathname, user.role)) {
     return <AccessDenied userRole={user.role} />;
   }
 
