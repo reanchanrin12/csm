@@ -320,10 +320,11 @@ export default function AddNewShippingFeePage() {
     setSubmitting(true);
     try {
       // Build allocations
-      const allocations: { vin: string; amount: number; costType?: any; note?: string }[] = [];
+      const allocations: { vehicleId?: string | undefined; vin: string; amount: number; costType?: any; note?: string | undefined }[] = [];
       for (const car of finalCars) {
         if (car.tranFee > 0) {
           allocations.push({
+            vehicleId: car.carId,
             vin: car.vin,
             amount: car.tranFee,
             costType: "TRANSPORT",
@@ -332,6 +333,7 @@ export default function AddNewShippingFeePage() {
         }
         if (car.containerFee > 0) {
           allocations.push({
+            vehicleId: car.carId,
             vin: car.vin,
             amount: car.containerFee,
             costType: "CONTAINER",
@@ -340,6 +342,7 @@ export default function AddNewShippingFeePage() {
         }
         if (car.laborFee > 0) {
           allocations.push({
+            vehicleId: car.carId,
             vin: car.vin,
             amount: car.laborFee,
             costType: "LABOR",

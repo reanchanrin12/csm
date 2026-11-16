@@ -18,6 +18,7 @@ export interface CreateBillDto {
   billDate: string;
   description?: string;
   allocations: {
+    vehicleId?: string;
     vin: string;
     amount: number;
     costType?: CostCategory;
@@ -32,6 +33,7 @@ export interface UpdateBillDto {
   description?: string;
   totalAmount?: number;
   allocations?: Array<{
+    vehicleId?: string;
     vin: string;
     costType?: CostCategory;
     amount: number;
@@ -145,23 +147,46 @@ export class CostsService {
         billDate = new Date();
       }
 
-      // Verify all VINs exist (robust case-insensitive check)
-      const vins = (dto.allocations || []).map((a) => a.vin.trim());
+      // Verify all VINs / vehicleIds exist
+      const vehicleIds = (dto.allocations || [])
+        .map((a: any) => (a.vehicleId || a.carId)?.trim?.())
+        .filter(Boolean);
+      const vins = (dto.allocations || [])
+        .map((a) => a.vin?.trim?.())
+        .filter(Boolean);
+
       const vehicles = await this.prisma.vehicle.findMany({
         where: {
           OR: [
-            { vin: { in: vins } },
-            { vin: { in: vins.map((v) => v.toUpperCase()) } },
-            { vin: { in: vins.map((v) => v.toLowerCase()) } },
+            ...(vehicleIds.length > 0 ? [{ id: { in: vehicleIds } }] : []),
+            ...(vins.length > 0
+              ? [
+                  { vin: { in: vins } },
+                  { vin: { in: vins.map((v) => v.toUpperCase()) } },
+                  { vin: { in: vins.map((v) => v.toLowerCase()) } },
+                  ...vins.map((v) => ({ vin: { contains: v, mode: 'insensitive' as const } })),
+                ]
+              : []),
           ],
         },
         select: { id: true, vin: true },
       });
 
-      const vinToIdMap = new Map(vehicles.map((v) => [v.vin.toLowerCase(), v.id]));
-      for (const vin of vins) {
-        if (!vinToIdMap.has(vin.toLowerCase())) {
-          throw new NotFoundException(`Vehicle with VIN "${vin}" not found in inventory.`);
+      const vinToIdMap = new Map<string, string>();
+      vehicles.forEach((v) => {
+        vinToIdMap.set(v.id, v.id);
+        vinToIdMap.set(v.vin.trim().toLowerCase(), v.id);
+        vinToIdMap.set(v.vin.toLowerCase(), v.id);
+        vinToIdMap.set(v.vin, v.id);
+      });
+
+      for (const alloc of dto.allocations || []) {
+        const vId = (alloc as any).vehicleId ? vinToIdMap.get((alloc as any).vehicleId) : null;
+        const byVin = alloc.vin ? vinToIdMap.get(alloc.vin.trim().toLowerCase()) : null;
+        if (!vId && !byVin) {
+          throw new NotFoundException(
+            `Vehicle with VIN "${alloc.vin}" not found in inventory. It may have been removed or deleted. Please refresh the page.`,
+          );
         }
       }
 
@@ -181,7 +206,9 @@ export class CostsService {
 
         // Create individual cost items linked to each vehicle
         for (const alloc of dto.allocations || []) {
-          const vehicleId = vinToIdMap.get(alloc.vin.trim().toLowerCase())!;
+          const vehicleId =
+            ((alloc as any).vehicleId ? vinToIdMap.get((alloc as any).vehicleId) : null) ||
+            vinToIdMap.get(alloc.vin.trim().toLowerCase())!;
           let costType = alloc.costType;
           if (!validCategories.has(costType as string)) {
             costType = category;
@@ -307,21 +334,38 @@ export class CostsService {
 
           let sum = 0;
           if (dto.allocations.length > 0) {
-            const vins = Array.from(new Set(dto.allocations.map((a) => a.vin.trim())));
+            const vehicleIds = dto.allocations
+              .map((a: any) => (a.vehicleId || a.carId)?.trim?.())
+              .filter(Boolean);
+            const vins = Array.from(new Set(dto.allocations.map((a) => a.vin?.trim?.()))).filter(Boolean);
             const vehicles = await tx.vehicle.findMany({
               where: {
                 OR: [
-                  { vin: { in: vins } },
-                  { vin: { in: vins.map((v) => v.toUpperCase()) } },
-                  { vin: { in: vins.map((v) => v.toLowerCase()) } },
+                  ...(vehicleIds.length > 0 ? [{ id: { in: vehicleIds } }] : []),
+                  ...(vins.length > 0
+                    ? [
+                        { vin: { in: vins } },
+                        { vin: { in: vins.map((v) => v.toUpperCase()) } },
+                        { vin: { in: vins.map((v) => v.toLowerCase()) } },
+                        ...vins.map((v) => ({ vin: { contains: v, mode: 'insensitive' as const } })),
+                      ]
+                    : []),
                 ],
               },
               select: { id: true, vin: true },
             });
-            const vinMap = new Map(vehicles.map((v) => [v.vin.toLowerCase(), v.id]));
+            const vinMap = new Map<string, string>();
+            vehicles.forEach((v) => {
+              vinMap.set(v.id, v.id);
+              vinMap.set(v.vin.trim().toLowerCase(), v.id);
+              vinMap.set(v.vin.toLowerCase(), v.id);
+              vinMap.set(v.vin, v.id);
+            });
 
             for (const alloc of dto.allocations) {
-              const vId = vinMap.get(alloc.vin.trim().toLowerCase());
+              const vId =
+                ((alloc as any).vehicleId ? vinMap.get((alloc as any).vehicleId) : null) ||
+                (alloc.vin ? vinMap.get(alloc.vin.trim().toLowerCase()) : null);
               if (vId) {
                 sum += Number(alloc.amount) || 0;
                 let costType = alloc.costType || bill.category;
