@@ -96,18 +96,19 @@ export function middleware(request: NextRequest) {
   if (pathname === "/login") {
     if (request.nextUrl.searchParams.has("logout")) {
       const response = NextResponse.next();
+      const isHttps = request.nextUrl.protocol === "https:" || request.headers.get("x-forwarded-proto") === "https";
+      const clearOpts = {
+        path: "/",
+        expires: new Date(0),
+        maxAge: 0,
+        httpOnly: true,
+        sameSite: "lax" as const,
+        secure: isHttps,
+      };
       response.cookies.delete("csm_token");
       response.cookies.delete("csm_refresh_token");
-      response.cookies.set("csm_token", "", {
-        path: "/",
-        expires: new Date(0),
-        maxAge: 0,
-      });
-      response.cookies.set("csm_refresh_token", "", {
-        path: "/",
-        expires: new Date(0),
-        maxAge: 0,
-      });
+      response.cookies.set("csm_token", "", clearOpts);
+      response.cookies.set("csm_refresh_token", "", clearOpts);
       return response;
     }
     // Only auto-redirect away from /login if the access token itself is still valid.

@@ -13,13 +13,14 @@ export function RouteGuard({ children }: { children: React.ReactNode }) {
   const router = useRouter();
 
   useEffect(() => {
-    // If finished loading and NO authenticated user, redirect immediately to /login
-    if (!loading && !user) {
+    // If finished loading and NO authenticated user, hard-redirect to /login?logout=true
+    // so server middleware clears any stale httpOnly cookies and prevents redirect loops.
+    if (!loading && !user && typeof window !== "undefined") {
       const redirectUrl =
         pathname && pathname !== "/"
-          ? `/login?redirect=${encodeURIComponent(pathname)}`
-          : "/login";
-      router.replace(redirectUrl);
+          ? `/login?logout=true&redirect=${encodeURIComponent(pathname)}`
+          : "/login?logout=true";
+      window.location.href = redirectUrl;
     }
   }, [loading, user, pathname, router]);
 
