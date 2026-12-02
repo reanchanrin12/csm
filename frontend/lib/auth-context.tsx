@@ -22,6 +22,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
 
   useEffect(() => {
+    if (pathname === "/login") {
+      if (typeof window !== "undefined" && window.location.search.includes("logout")) {
+        localStorage.removeItem("csm_token");
+        localStorage.removeItem("csm_refresh_token");
+        setUser(null);
+      }
+      setLoading(false);
+      return;
+    }
+
     async function loadUser() {
       let token = typeof window !== "undefined" ? localStorage.getItem("csm_token") : null;
       if (!token && typeof document !== "undefined") {
@@ -38,11 +48,32 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         }
         const currentUser = await authService.getMe();
         setUser(currentUser);
-      } catch (err) {
+      } catch {
+        // Access token expired or missing — try refreshing with 30-day refresh token first
+        try {
+          const storedRefreshToken =
+            typeof window !== "undefined" ? localStorage.getItem("csm_refresh_token") : null;
+          const refreshed = await authService.refreshToken(storedRefreshToken || undefined);
+          if (refreshed?.accessToken && refreshed?.user) {
+            localStorage.setItem("csm_token", refreshed.accessToken);
+            document.cookie = `csm_token=${encodeURIComponent(refreshed.accessToken)}; path=/; max-age=604800; SameSite=Lax`;
+            if (refreshed.refreshToken) {
+              localStorage.setItem("csm_refresh_token", refreshed.refreshToken);
+              document.cookie = `csm_refresh_token=${encodeURIComponent(refreshed.refreshToken)}; path=/; max-age=2592000; SameSite=Lax`;
+            }
+            setUser(refreshed.user);
+            return;
+          }
+        } catch {
+          // Refresh also failed — session is genuinely invalid
+        }
+
         localStorage.removeItem("csm_token");
+        localStorage.removeItem("csm_refresh_token");
         setUser(null);
-        if (pathname !== "/login") {
-          router.replace("/login");
+        if (pathname !== "/login" && typeof window !== "undefined") {
+          // Use full navigation with ?logout=true so middleware clears httpOnly cookies
+          window.location.href = "/login?logout=true";
         }
       } finally {
         setLoading(false);

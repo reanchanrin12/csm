@@ -110,7 +110,11 @@ export function middleware(request: NextRequest) {
       });
       return response;
     }
-    if (user) {
+    // Only auto-redirect away from /login if the access token itself is still valid.
+    // Never redirect solely on refreshToken — otherwise an expired access token causes
+    // a / -> /login -> / redirect loop and a blank screen.
+    const validAccessUser = token ? decodeJwtPayload(token) : null;
+    if (validAccessUser) {
       // Already authenticated -> Redirect to Dashboard
       return NextResponse.redirect(new URL("/", request.url));
     }

@@ -133,7 +133,12 @@ async function apiFetch<T>(
       // keep default message
     }
 
-    if (res.status === 401 && typeof window !== "undefined" && !path.includes("/auth/")) {
+    const isAuthMutation =
+      path.includes("/auth/login") ||
+      path.includes("/auth/refresh") ||
+      path.includes("/auth/logout");
+
+    if (res.status === 401 && typeof window !== "undefined" && !isAuthMutation) {
       const freshToken = await executeTokenRefresh();
       if (freshToken) {
         // Retry the original request with the fresh token

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { Menu, X, Loader2 } from "lucide-react";
@@ -13,8 +13,14 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
   const { user, loading } = useAuth();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
-  // 1. While authentication is resolving, show sleek brand loader without exposing UI
-  if (loading) {
+  useEffect(() => {
+    if (!loading && !user && typeof window !== "undefined") {
+      window.location.href = "/login?logout=true";
+    }
+  }, [loading, user]);
+
+  // 1. While authentication is resolving or redirecting, show brand loader (never a blank white screen)
+  if (loading || !user) {
     return (
       <div className="min-h-screen bg-[#070c18] flex flex-col items-center justify-center space-y-4">
         <Image
@@ -27,15 +33,14 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
         />
         <div className="flex items-center gap-2 text-slate-400 text-xs font-medium">
           <Loader2 className="h-4 w-4 animate-spin text-[#409eff]" />
-          <span>កំពុងផ្ទៀងផ្ទាត់សិទ្ធិចូលប្រើប្រាស់...</span>
+          <span>
+            {loading
+              ? "កំពុងផ្ទៀងផ្ទាត់សិទ្ធិចូលប្រើប្រាស់..."
+              : "កំពុងបញ្ជូនទៅទំព័រចូលប្រើប្រាស់..."}
+          </span>
         </div>
       </div>
     );
-  }
-
-  // 2. Unauthenticated requests are blocked from rendering Shell (RouteGuard redirects to /login)
-  if (!user) {
-    return null;
   }
 
   return (
